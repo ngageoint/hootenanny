@@ -34,6 +34,7 @@
 #include <hoot/core/io/schema/FeatureDefinition.h>
 #include <hoot/core/io/schema/FieldDefinition.h>
 #include <hoot/core/io/schema/Schema.h>
+#include <hoot/core/util/ConfigOptions.h>
 
 using namespace geos::geom;
 
@@ -46,9 +47,66 @@ class JavaScriptSchemaTranslatorTest : public HootTestFixture
   CPPUNIT_TEST(runSchemaTest);
   CPPUNIT_TEST(runToOsmTest);
   CPPUNIT_TEST(runLayerNameFilterTest);
+  CPPUNIT_TEST(runSplitTranslationTest);
   CPPUNIT_TEST_SUITE_END();
 
 public:
+
+  void runSplitTranslationTest()
+  {
+    setResetType(ResetConfigs);
+
+    conf().set(ConfigOptions::getOgrAddUuidKey(), false);
+    conf().set(ConfigOptions::getOgrNoteExtraKey(), "attribute");
+    conf().set(ConfigOptions::getOgrOutputFormatKey(), "json");
+    conf().set(ConfigOptions::getWriterThematicStructureKey(), false);
+
+    Tags road, railway;
+    road["highway"] = "road";
+    road["bridge"] = "yes";
+    railway["railway"] = "rail";
+    railway["highspeed"] = "yes";
+    railway["embankment"] = "yes";
+    const std::vector<std::pair<QString, Tags>> cases = {
+      {"translations/TDSv71.js", road}, {"translations/MGCP_TRD4.js", railway}};
+
+    for (const auto& testCase : cases)
+    {
+      auto translator = ScriptSchemaTranslatorFactory::getInstance().createTranslator(testCase.first);
+      auto exporter = std::dynamic_pointer_cast<ScriptToOgrSchemaTranslator>(translator);
+      auto importer = ScriptSchemaTranslatorFactory::getInstance().createTranslator(testCase.first);
+      exporter->getOgrOutputSchema();
+      Tags tags = testCase.second;
+      const auto features = exporter->translateToOgr(tags, ElementType::Way, GEOS_LINESTRING);
+      CPPUNIT_ASSERT_EQUAL(size_t(2), features.size());
+      const auto tagFeatures = exporter->translateToOgrTags(tags, ElementType::Way, GEOS_LINESTRING);
+      CPPUNIT_ASSERT_EQUAL(size_t(2), tagFeatures.size());
+      for (const auto& part : tagFeatures)
+        CPPUNIT_ASSERT(!part.contains("OSMTAGS"));
+      for (const auto& feature : features)
+      {
+        const QVariantMap attrs = feature.feature->getValues();
+        for (auto it = attrs.constBegin(); it != attrs.constEnd(); ++it)
+          if (it.key().startsWith("OSMTAGS"))
+            CPPUNIT_ASSERT(it.value().toString().isEmpty());
+        const QString codeKey = attrs.contains("FCODE") ? "FCODE" : "F_CODE";
+        Tags osm;
+        for (auto it = attrs.constBegin(); it != attrs.constEnd(); ++it)
+          osm[it.key()] = it.value().toString();
+        importer->translateToOsm(osm, feature.tableName.toUtf8().constData(), "Line");
+        const auto roundTrip = exporter->translateToOgr(osm, ElementType::Way, GEOS_LINESTRING);
+        CPPUNIT_ASSERT_EQUAL(size_t(1), roundTrip.size());
+        HOOT_STR_EQUALS(attrs.value(codeKey), roundTrip[0].feature->getValues().value(codeKey));
+      }
+
+      tags.remove("bridge");
+      tags.remove("embankment");
+      tags["test:unmapped"] = "keep";
+      const auto unsplit = exporter->translateToOgr(tags, ElementType::Way, GEOS_LINESTRING);
+      CPPUNIT_ASSERT_EQUAL(size_t(1), unsplit.size());
+      CPPUNIT_ASSERT(unsplit[0].feature->getValues().value("OSMTAGS").toString().contains("test:unmapped"));
+    }
+  }
 
   void runToOsmTest()
   {

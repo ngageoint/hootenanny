@@ -50,6 +50,7 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QLibraryInfo>
+#include <QRegularExpression>
 
 // TBS
 #include <tbs/stats/SampleStats.h>
@@ -69,6 +70,54 @@ namespace hoot
 int JavaScriptSchemaTranslator::logWarnCount = 0;
 
 HOOT_FACTORY_REGISTER(ScriptSchemaTranslator, JavaScriptSchemaTranslator)
+HOOT_JS_REGISTER(JavaScriptSchemaTranslator)
+
+void JavaScriptSchemaTranslator::Init(Local<Object> target)
+{
+  NODE_SET_METHOD(target, "suppressSplitFeatureOsmTags", _suppressSplitFeatureOsmTagsJs);
+}
+
+void JavaScriptSchemaTranslator::_suppressSplitFeatureOsmTagsJs(const FunctionCallbackInfo<Value>& args)
+{
+  HandleScope scope(args.GetIsolate());
+  args.GetReturnValue().Set(toV8(_suppressSplitFeatureOsmTags(toCpp<QVariantList>(args[0]))));
+}
+
+QVariantList JavaScriptSchemaTranslator::_suppressSplitFeatureOsmTags(QVariantList features)
+{
+  const auto isFeature = [](const QVariant& value)
+  {
+    const QVariantMap feature = value.toMap();
+    const QString table = feature.value("tableName").toString();
+    return !table.isEmpty() && !table.startsWith("extra_") && !table.startsWith("review_") &&
+           !table.startsWith("o2s_") && feature.value("attrs").canConvert<QVariantMap>();
+  };
+  int featureCount = 0;
+  for (const auto& feature : qAsConst(features))
+    if (isFeature(feature))
+      ++featureCount;
+  if (featureCount < 2)
+    return features;
+
+  static const QRegularExpression osmTagsField("^OSMTAGS[0-9]*$");
+  for (auto& value : features)
+  {
+    if (!isFeature(value))
+      continue;
+    QVariantMap feature = value.toMap();
+    QVariantMap attrs = feature.value("attrs").toMap();
+    for (auto it = attrs.begin(); it != attrs.end();)
+    {
+      if (osmTagsField.match(it.key()).hasMatch())
+        it = attrs.erase(it);
+      else
+        ++it;
+    }
+    feature["attrs"] = attrs;
+    value = feature;
+  }
+  return features;
+}
 
 JavaScriptSchemaTranslator::JavaScriptSchemaTranslator()
 {
@@ -777,7 +826,7 @@ QVariantList JavaScriptSchemaTranslator::_translateToOgrVariants(const Tags& tag
   else
     throw HootException("convert: Expected either a null or an object as the result.");
 
-  return result;
+  return _suppressSplitFeatureOsmTags(result);
 }
 
 void JavaScriptSchemaTranslator::_translateToOsm(Tags& tags, const char* layerName, const char* geomType)
