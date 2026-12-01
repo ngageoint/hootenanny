@@ -22,7 +22,7 @@
  * This will properly maintain the copyright information. Maxar
  * copyrights will be updated automatically.
  *
- * @copyright Copyright (C) 2015-2024 Maxar (http://www.maxar.com/)
+ * @copyright Copyright (C) 2015-2026 Maxar (http://www.maxar.com/)
  */
 
 #ifndef JAVASCRIPT_SCHEMA_TRANSLATOR_H
@@ -62,6 +62,7 @@ class JavaScriptSchemaTranslator : public ScriptSchemaTranslator,
 public:
 
   static QString className() { return "JavaScriptSchemaTranslator"; }
+  static void Init(v8::Local<v8::Object> target);
 
   static int logWarnCount;
 
@@ -112,6 +113,9 @@ private:
   v8::Local<v8::Value> _empty[0]; // For function calls
 
   Settings _conf;
+
+  static QVariantList _suppressSplitFeatureOsmTags(QVariantList features);
+  static void _suppressSplitFeatureOsmTagsJs(const v8::FunctionCallbackInfo<v8::Value>& args);
 
   std::vector<TranslatedFeature> _createAllFeatures(const QVariantList& vm) const;
   std::shared_ptr<Feature> _createFeature(const QVariantMap& vm, QString& tableName) const;

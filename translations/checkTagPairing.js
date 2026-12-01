@@ -223,7 +223,7 @@ function printJson(label, value)
 function normalizeFeatures(result)
 {
   if (!result) return [];
-  return Array.isArray(result) ? result : [result];
+  return hoot.suppressSplitFeatureOsmTags(Array.isArray(result) ? result : [result]);
 }
 
 function resetDirectionLookups(translator)
