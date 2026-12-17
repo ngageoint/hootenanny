@@ -9,6 +9,16 @@ var assert = require('assert'),
 
 var server = require('../TranslationServer.js');
 
+function getWayTags(xml, id) {
+    var way = Array.from(xml.getElementsByTagName('way')).find(function (way) {
+        return way.getAttribute('id') === id;
+    });
+    assert.ok(way, 'Expected way ' + id + ' in the response');
+    return Object.fromEntries(Array.from(way.getElementsByTagName('tag'), function (tag) {
+        return [tag.getAttribute('k'), tag.getAttribute('v')];
+    }));
+}
+
 describe('TranslationServer', function () {
     this.timeout(5000);
 
@@ -38,10 +48,13 @@ describe('TranslationServer', function () {
         var xml = parser.parseFromString(osm_xml);
 
         assert.equal(xml.getElementsByTagName("osm")[0].getAttribute("schema"), "TDSv61");
-        assert.equal(xml.getElementsByTagName("tag")[0].getAttribute("k"), "error");
-        assert.equal(xml.getElementsByTagName("tag")[0].getAttribute("v"), "No Valid Feature Code");
-        assert.equal(xml.getElementsByTagName("tag")[1].getAttribute("k"), "F_CODE");
-        assert.equal(xml.getElementsByTagName("tag")[1].getAttribute("v"), "AL013");
+        assert.strictEqual(getWayTags(xml, '-19').F_CODE, 'AL013');
+        var rejected = getWayTags(xml, '-20');
+        assert.strictEqual(rejected.F_CODE, undefined);
+        assert.deepStrictEqual(JSON.parse(rejected.tag1), {
+            use: 'residential',
+            o2s_reason: 'Unable to assign an F_CODE'
+        });
 
     });
 
@@ -70,10 +83,13 @@ describe('TranslationServer', function () {
         var xml = parser.parseFromString(osm_xml);
 
         assert.equal(xml.getElementsByTagName("osm")[0].getAttribute("schema"), "TDSv61");
-        assert.equal(xml.getElementsByTagName("tag")[0].getAttribute("k"), "F_CODE");
-        assert.equal(xml.getElementsByTagName("tag")[0].getAttribute("v"), "AL013");
-        assert.equal(xml.getElementsByTagName("tag")[1].getAttribute("k"), "error");
-        assert.equal(xml.getElementsByTagName("tag")[1].getAttribute("v"), "No Valid Feature Code");
+        assert.strictEqual(getWayTags(xml, '-20').F_CODE, 'AL013');
+        var rejected = getWayTags(xml, '-19');
+        assert.strictEqual(rejected.F_CODE, undefined);
+        assert.deepStrictEqual(JSON.parse(rejected.tag1), {
+            use: 'residential',
+            o2s_reason: 'Unable to assign an F_CODE'
+        });
 
     });
 
@@ -102,10 +118,8 @@ describe('TranslationServer', function () {
         var xml = parser.parseFromString(osm_xml);
 
         assert.equal(xml.getElementsByTagName("osm")[0].getAttribute("schema"), "OSM");
-        assert.equal(xml.getElementsByTagName("tag")[0].getAttribute("k"), "tag1");
-        assert.equal(xml.getElementsByTagName("tag")[0].getAttribute("v"), "{\'use\':\'residential\'}");
-        assert.equal(xml.getElementsByTagName("tag")[1].getAttribute("k"), "error");
-        assert.equal(xml.getElementsByTagName("tag")[1].getAttribute("v"), "No Valid Feature Code");
+        assert.strictEqual(getWayTags(xml, '-20').tag1, "{'use':'residential'}");
+        assert.strictEqual(getWayTags(xml, '-19').error, 'No Valid Feature Code');
 
     });
 

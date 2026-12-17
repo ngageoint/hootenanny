@@ -25,7 +25,7 @@ if (typeof hoot === 'undefined') {
     // hoot.Settings.set({"ogr.debug.dumptags": "true"});
 
 
-    // Throw errors instead of returning partial translations/o2s_X features
+    // Return rejected features in o2s records so their original tags are preserved.
     hoot.Settings.set({'ogr.throw.error':'false'});
 
     // Setting this here as a placeholder. The default is "true"

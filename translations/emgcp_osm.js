@@ -53,9 +53,6 @@ hoot.require('translate');
 // Make sure the MGCP translator exports extra tags to the TXT field
 hoot.Settings.set({"ogr.mgcp.extra":"note"});
 
-// Throw errors instead of returning partial translations/o2s_X features
-hoot.Settings.set({"ogr.throw.error":"true"});
-
 emgcp_osm = {
     // This function converts the OSM+ to TDS and then translated the TDS into "English"
     toOSM : function(attrs, elementType, geometryType)

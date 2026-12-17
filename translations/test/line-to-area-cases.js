@@ -9,6 +9,15 @@ var assert = require('assert'),
 
 var server = require('../TranslationServer.js');
 
+function assertRejectedWay(way, sourceKey, sourceValue, reason) {
+    var tags = Object.fromEntries(way.tag.map(function (tag) { return [tag.$.k, tag.$.v]; }));
+    assert.strictEqual(tags.F_CODE, undefined);
+    assert.strictEqual(tags.FCODE, undefined);
+    var rejected = JSON.parse(tags.tag1);
+    assert.strictEqual(rejected[sourceKey], sourceValue);
+    assert.strictEqual(rejected.o2s_reason, reason);
+}
+
 describe('TranslationServer', function () {
 
     describe('shear wall (AA011) OSM to OGR translations', function() {
@@ -51,9 +60,9 @@ describe('TranslationServer', function () {
             });
 
             xml2js.parseString(trans2mgcp, function(err, result) {
-                if (err) console.log(err);
-                assert.equal(result.osm.way[0].tag[0].$.k, "error");
-                assert.equal(result.osm.way[0].tag[0].$.v, "Line geometry is not valid for BD100 in MGCP TRD4");
+                assert.ifError(err);
+                assertRejectedWay(result.osm.way[0], 'structural_pile', 'yes',
+                    'Line geometry is not valid for BD100 (Structural Pile)');
             });
         });
         it('should handle OSM to GGDMv30', function() {
@@ -112,9 +121,9 @@ describe('TranslationServer', function () {
             });
 
             xml2js.parseString(trans2mgcp, function(err, result) {
-                if (err) console.log(err);
-                assert.equal(result.osm.way[0].tag[0].$.k, "error");
-                assert.equal(result.osm.way[0].tag[0].$.v, "Line geometry is not valid for AA012 in MGCP TRD4");
+                assert.ifError(err);
+                assertRejectedWay(result.osm.way[0], 'landuse', 'quarry',
+                    'Line geometry is not valid for AA012 (Quarry)');
             });
         });
         it('should handle OSM to GGDMv30', function() {
@@ -157,9 +166,9 @@ describe('TranslationServer', function () {
             });
 
             xml2js.parseString(trans2tds61, function(err, result) {
-                if (err) console.log(err);
-                assert.equal(result.osm.way[0].tag[0].$.k, "error");
-                assert.equal(result.osm.way[0].tag[0].$.v, 'Line geometry is not valid for AQ111 in TDSv61');
+                assert.ifError(err);
+                assertRejectedWay(result.osm.way[0], 'man_made', 'watercourse_crossing',
+                    'Line geometry is not valid for AQ111');
             });
         });
         it('should handle OSM to GGDMv30', function() {
@@ -171,9 +180,9 @@ describe('TranslationServer', function () {
             });
 
             xml2js.parseString(trans2ggdmv30, function(err, result) {
-              if (err) console.log(err);
-              assert.equal(result.osm.way[0].tag[0].$.k, "error");
-              assert.equal(result.osm.way[0].tag[0].$.v, "Line geometry is not valid for AQ111 in GGDMv30");
+              assert.ifError(err);
+              assertRejectedWay(result.osm.way[0], 'man_made', 'watercourse_crossing',
+                  'Line geometry is not valid for AQ111');
             })
         })
     })
