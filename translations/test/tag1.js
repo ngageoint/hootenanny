@@ -11,7 +11,7 @@ var server = require('../TranslationServer.js');
 
 describe('TranslationServer', function () {
 
-    it('should translate invalid feature with error and not tag1 from osm -> tdsv61 -> osm', function() {
+    it('should preserve an untranslatable way in a TDSv61 rejected-feature record', function() {
 
         var osm_xml = '<osm version="0.6" upload="true" generator="hootenanny">\
                         <node id="-10" action="modify" visible="true" lat="0.68307256979" lon="18.45073925651" />\
@@ -37,13 +37,17 @@ describe('TranslationServer', function () {
 
         // console.log(tds_xml);
 
-        xml = parser.parseFromString(tds_xml);
-        gj = osmtogeojson(xml);
+        var xml = parser.parseFromString(tds_xml);
+        var gj = osmtogeojson(xml);
 
         assert.equal(xml.getElementsByTagName("osm")[0].getAttribute("schema"), "TDSv61");
 
         var tags = gj.features[0].properties;
-        assert.equal(tags["error"], 'No Valid Feature Code');
+        assert.strictEqual(tags.F_CODE, undefined);
+        assert.deepStrictEqual(JSON.parse(tags.tag1), {
+            use: 'residential',
+            o2s_reason: 'Unable to assign an F_CODE'
+        });
 
     });
 

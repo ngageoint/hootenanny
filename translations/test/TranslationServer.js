@@ -414,7 +414,7 @@ describe('TranslationServer', function () {
             var tags = gj.features[0].properties;
             assert.equal(tags["FCODE"], "AL015");
             assert.equal(tags["FFN"], "572");
-            assert.equal(tags["HWT"], "998");
+            assert.strictEqual(tags.HWT, undefined);
             assert.equal(tags["UID"], "4632D15B-7C44-4BA1-A0C4-8CFBB30E39D4");
 
             var osm_xml = server.handleInputs({
@@ -498,10 +498,14 @@ describe('TranslationServer', function () {
             });
 
             xml2js.parseString(osm2trans, function(err, result) {
-              if (err) console.log(err)
-              // tree that cannot be translated...
-              assert.equal(result.osm.way[4].tag[0].$.k, 'error')
-              assert.equal(result.osm.way[4].tag[0].$.v, 'Line geometry is not valid for EC005 in TDSv61')
+              assert.ifError(err);
+              var tree = result.osm.way.find(function (way) { return way.$.id === '-38983'; });
+              assert.ok(tree, 'The rejected tree should remain in the response');
+              var tags = Object.fromEntries(tree.tag.map(function (tag) { return [tag.$.k, tag.$.v]; }));
+              assert.strictEqual(tags.F_CODE, undefined);
+              var rejected = JSON.parse(tags.tag1);
+              assert.strictEqual(rejected.natural, 'tree');
+              assert.strictEqual(rejected.o2s_reason, 'Area geometry is not valid for EC005');
             })
         });
 
@@ -525,7 +529,7 @@ describe('TranslationServer', function () {
             });
         });
 
-        it('should return error message for invalid F_CODE/geom combination in translateTo POST', function() {
+        it('should preserve a park rejected for invalid geometry in translateTo POST', function() {
             var output = server.handleInputs({
                 osm: '<osm version="0.6" upload="true" generator="hootenanny"><node id="-24" lon="9.305143094234467" lat="41.65140640721789" version="0"><tag k="leisure" v="park"/><tag k="source" v="DigitalGlobe"/><tag k="source:imagery:sensor" v="WV02"/><tag k="source:imagery:id" v="756b80e1f695fb591caca8e7ce0f9ef5"/><tag k="source:imagery:datetime" v="2017-11-11 10:45:15"/><tag k="security:classification" v="UNCLASSIFIED"/></node></osm>',
                 method: 'POST',
@@ -538,7 +542,10 @@ describe('TranslationServer', function () {
             assert.equal(xml.getElementsByTagName("osm")[0].getAttribute("schema"), "MGCP");
 
             var tags = gj.features[0].properties;
-            assert.equal(tags["error"], 'Point geometry is not valid for AK120 in MGCP TRD4');
+            assert.strictEqual(tags.FCODE, undefined);
+            var rejected = JSON.parse(tags.tag1);
+            assert.strictEqual(rejected.leisure, 'park');
+            assert.strictEqual(rejected.o2s_reason, 'Point geometry is not valid for AK120 (Park)');
         });
 
         it('should handle bad translation schema value in translateTo POST', function() {
