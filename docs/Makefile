@@ -46,7 +46,8 @@ clean-schema:
 	rm -f schema.dot
 
 node_modules:
-	npm install --silent xml2js htmlparser imagemagick mocha@1.20.1 express@3.1.2 async html-to-text restler
+	# xml2js allows sax 2, which requires Node 22. The archive image uses Node 14.
+	npm install --silent sax@1.8.1 xml2js htmlparser imagemagick mocha@1.20.1 express@3.1.2 async html-to-text restler
 
 tmp/rules-lib-doxygen: RulesLib.dox ../rules/lib/*
 	mkdir -p tmp
