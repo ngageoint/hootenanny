@@ -265,6 +265,26 @@ RUN usermod -a -G tomcat $hoot_user
 COPY docker/scripts/core-services-entrypoint.sh /docker-entrypoint.sh
 COPY docker/scripts/core-services-healthcheck.sh /docker-healthcheck.sh
 
+# Hootenanny writes with FileGDB and reads with OpenFileGDB. Build both to match Rocky's GDAL.
+RUN test "$(gdal-config --version)" = 3.10.3 && \
+    dnf -y --disablerepo='*' --enablerepo=geoint-deps install FileGDBAPI-devel-1.5.2-1.el9 && \
+    gdal_build_dir="$(mktemp -d)" && \
+    curl -fsSL --retry 3 https://download.osgeo.org/gdal/3.10.3/gdal-3.10.3.tar.gz -o "$gdal_build_dir/gdal.tar.gz" && \
+    echo "e4bf7f104acbcb3e2d16c97fd1af2b92b28d0ba59d17d976e3ef08b794f4153b  $gdal_build_dir/gdal.tar.gz" | sha256sum -c - && \
+    tar -xzf "$gdal_build_dir/gdal.tar.gz" -C "$gdal_build_dir" && \
+    cmake -S "$gdal_build_dir/gdal-3.10.3" -B "$gdal_build_dir/build" \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON \
+        -DGDAL_BUILD_OPTIONAL_DRIVERS=OFF -DOGR_BUILD_OPTIONAL_DRIVERS=OFF \
+        -DGDAL_USE_FILEGDB=ON -DOGR_ENABLE_DRIVER_FILEGDB=ON -DOGR_ENABLE_DRIVER_FILEGDB_PLUGIN=ON \
+        -DOGR_ENABLE_DRIVER_OPENFILEGDB=ON -DOGR_ENABLE_DRIVER_OPENFILEGDB_PLUGIN=ON \
+        -DBUILD_APPS=OFF -DBUILD_TESTING=OFF -DBUILD_PYTHON_BINDINGS=OFF -DBUILD_JAVA_BINDINGS=OFF && \
+    cmake --build "$gdal_build_dir/build" --target ogr_FileGDB ogr_OpenFileGDB --parallel 8 && \
+    install -m 0755 "$gdal_build_dir/build/gdalplugins/ogr_FileGDB.so" \
+        "$gdal_build_dir/build/gdalplugins/ogr_OpenFileGDB.so" /usr/lib64/gdalplugins/ && \
+    rm -rf "$gdal_build_dir" && \
+    ogrinfo --format OpenFileGDB >/dev/null && \
+    ogrinfo --format FileGDB | grep -F 'Supports: Create()'
+
 WORKDIR ${hoot_home}
 USER ${hoot_user}
 ENTRYPOINT /docker-entrypoint.sh
